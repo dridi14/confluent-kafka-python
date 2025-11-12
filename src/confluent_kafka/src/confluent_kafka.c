@@ -2368,7 +2368,7 @@ rd_kafka_conf_t *common_conf_setup (rd_kafka_type_t ktype,
 	Py_ssize_t pos = 0;
 	PyObject *ko, *vo;
         PyObject *confdict = NULL;
-
+        int group_id_set = 0;
         if (rd_kafka_version() < MIN_RD_KAFKA_VERSION) {
                 PyErr_Format(PyExc_RuntimeError,
                              "%s: librdkafka version %s (0x%x) detected",
@@ -2416,14 +2416,19 @@ rd_kafka_conf_t *common_conf_setup (rd_kafka_type_t ktype,
                 PyDict_Update(confdict, kwargs);
         }
 
-        if (ktype == RD_KAFKA_CONSUMER &&
-                !PyDict_GetItemString(confdict, "group.id")) {
 
-                PyErr_SetString(PyExc_ValueError,
-                                "Failed to create consumer: group.id must be set");
-                Py_DECREF(confdict);
-                return NULL;
+        if (ktype == RD_KAFKA_CONSUMER) {
+        PyObject *gid = PyDict_GetItemString(confdict, "group.id");
+        if (gid && gid != Py_None) {
+                group_id_set = 1;
+        } else {
+                fprintf(stderr,
+                "[confluent-kafka-python] ⚠️ No 'group.id' provided. "
+                "Consumer will only work with assign(), not subscribe().\n");
         }
+        h->u.Consumer.group_id_set = group_id_set;
+        }
+
 
 	conf = rd_kafka_conf_new();
 
