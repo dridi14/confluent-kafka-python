@@ -1688,12 +1688,16 @@ static int Consumer_init (PyObject *selfobj, PyObject *args, PyObject *kwargs) {
 
         self->rk = rd_kafka_new(RD_KAFKA_CONSUMER, conf,
                                 errstr, sizeof(errstr));
-        if (!self->rk) {
-                cfl_PyErr_Format(rd_kafka_last_error(),
-                                 "Failed to create consumer: %s", errstr);
-                rd_kafka_conf_destroy(conf);
-                return -1;
+        if (!self->u.Consumer.group_id_set) {
+        PyErr_WarnEx(PyExc_RuntimeWarning,
+                "⚠️ No 'group.id' set — consumer will not use group coordination. "
+                "Use assign(), not subscribe().", 1);
+
+        /* Optional: reduce timeout so librdkafka doesn’t hang forever */
+        rd_kafka_conf_set(conf, "metadata.request.timeout.ms", "5000", NULL, 0);
+        rd_kafka_conf_set(conf, "socket.timeout.ms", "5000", NULL, 0);
         }
+
 
         /* Forward log messages to main queue which is then forwarded
          * to the consumer queue */
@@ -1745,7 +1749,8 @@ PyTypeObject ConsumerType = {
         "See :ref:`pythonclient_configuration` for more information."
         "\n\n"
         ":param dict config: Configuration properties. At a minimum, "
-        "``group.id`` **must** be set and ``bootstrap.servers`` **should** be set."
+        "Set ``group.id`` if you use ``subscribe()``. "
+        "If you use ``assign()``, ``group.id`` may be omitted.\n"
         "\n", /*tp_doc*/
 	(traverseproc)Consumer_traverse, /* tp_traverse */
 	(inquiry)Consumer_clear, /* tp_clear */

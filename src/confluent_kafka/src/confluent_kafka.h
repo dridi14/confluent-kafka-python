@@ -254,6 +254,7 @@ typedef struct {
 			PyObject *on_lost;     /* Rebalance: on_lost callback */
 			PyObject *on_commit;     /* Commit callback */
 			rd_kafka_queue_t *rkqu;  /* Consumer queue */
+                        int group_id_set;         /* track if group.id was set in config */
 
 		} Consumer;
 	} u;
